@@ -139,9 +139,9 @@ Each step has a run log with the same messages as `app.py`, including the `✗` 
 [2/7] Inspecting and cleaning           → 8,039 → 8,066 chars, 28 paragraphs, title suffix removed
 [3/7] Selecting the context             → 8,334 chars saved to output/context_sent.txt + preview
 [4/7] Building the prompt               → system 2,051 chars · user 8,571 chars
-[5/7] Generating with gpt-4o-mini       → ✓ passed the format check (374 words), first try
+[5/7] Generating with gpt-4o-mini       → ✓ passed the format check (407 words), first try
 [6/7] Saving the script                 → output/podcast_script.md (+ script printed)
-[7/7] Two-voice audio                   → output/podcast.mp3 (156 seconds)
+[7/7] Two-voice audio                   → output/podcast.mp3 (172 seconds)
 ```
 
 | Stage | Module · function | What happens |
@@ -169,8 +169,8 @@ First-time setup: see [Setup](#setup).
 
 - **Source:** TechCrunch, "World Mechanics launches with $30 million to peer inside the AI that powers robots" (8,066 characters after cleaning, 28 paragraphs)
 - **Context sent:** 8,334 characters, the whole article (direct injection, no truncation)
-- **Script:** 374 spoken words, 17 turns, passed the format check on the first try. It includes the grounding moment: HOST_B asks what the article doesn't cover, and HOST_A answers *"The article doesn't say…"*
-- **Audio (Step 10):** `output/podcast.mp3`, 156 seconds, made with OpenAI `tts-1`. HOST_A is the `onyx` voice and HOST_B is the `nova` voice. One TTS call per turn, with turns joined by `pydub` and a 350 ms pause between them. The MP3's tags label it as AI-generated voices. The audio cost about $0.04. Audio is optional: if it fails (no `ffmpeg`, API error), the script is still saved and the run reports why.
+- **Script:** 407 spoken words, 17 turns, passed the format check on the first try. It includes the grounding moment: HOST_B asks what the article doesn't cover, and HOST_A answers *"The article doesn't say…"*
+- **Audio (Step 10):** `output/podcast.mp3`, 172 seconds, made with OpenAI `tts-1`. HOST_A is the `onyx` voice and HOST_B is the `nova` voice. One TTS call per turn, with turns joined by `pydub` and a 350 ms pause between them. The MP3's tags label it as AI-generated voices. The audio cost about $0.04. Audio is optional: if it fails (no `ffmpeg`, API error), the script is still saved and the run reports why.
 
 ## Error handling
 
