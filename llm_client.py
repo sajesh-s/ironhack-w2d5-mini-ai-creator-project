@@ -12,8 +12,9 @@ from openai import (
     RateLimitError,
 )
 
-from output_writer import count_words, validate_script
+from output_writer import clean_script, count_words, save_invalid_script, save_script, validate_script
 from prompt_builder import CONTEXT_PATH, build_prompt
+from source_loader import load_source
 
 
 # Keep model settings in one place so the app and output writer can reuse them.
@@ -70,6 +71,7 @@ def generate_valid_script(messages: list[dict[str, str]]) -> str | None:
     script = generate_script(messages)
     if script is None:
         return None
+    script = clean_script(script)
 
     errors, warnings = validate_script(script)
     if errors:
@@ -89,11 +91,13 @@ def generate_valid_script(messages: list[dict[str, str]]) -> str | None:
         script = generate_script(retry_messages)
         if script is None:
             return None
+        script = clean_script(script)
         errors, warnings = validate_script(script)
         if errors:
             print("✗ Output format invalid after one retry:")
             for error in errors:
                 print(f"   - {error}")
+            save_invalid_script(script, errors)
             return None
 
     for warning in warnings:
@@ -103,7 +107,7 @@ def generate_valid_script(messages: list[dict[str, str]]) -> str | None:
 
 
 def main() -> None:
-    """Build a prompt from the saved context and print the returned script."""
+    """Build a prompt from the saved context, generate a valid script, print and save it."""
     # Guide the user to complete the earlier steps if the context file is absent.
     if not CONTEXT_PATH.exists():
         raise FileNotFoundError(
@@ -116,6 +120,9 @@ def main() -> None:
     if script:
         print()
         print(script)
+        print()
+        # The header needs the article's title, source, URL and date.
+        save_script(script, load_source(), MODEL)
 
 
 if __name__ == "__main__":

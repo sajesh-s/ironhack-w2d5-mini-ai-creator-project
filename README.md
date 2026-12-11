@@ -5,6 +5,12 @@ A one-source, NotebookLM-style Python app. It takes one AI news article and turn
 - **Lab brief and rubric:** [brief.md](brief.md)
 - **Step-by-step plan:** [instructions.md](instructions.md)
 
+## Team
+
+- Edgar Gandolfi
+- Kruthika
+- Sajesh S
+
 ## Purpose and audience
 
 Bootcamp students learning AI rarely have time to read the week's AI news in depth. This app picks one recent AI news article and turns it into a short conversation between two hosts. One host explains; the other asks the questions a learner would ask. Every fact in the script comes from the article, and the hosts say so when the article doesn't cover something.
