@@ -19,7 +19,7 @@ Bootcamp students learning AI rarely have time to read the week's AI news in dep
 
 | Decision | Our answer |
 | --- | --- |
-| Source | One AI-related news article found with NewsAPI (`/everything`, `q="artificial intelligence"`), full text extracted from its URL with `trafilatura` and saved to `data/source_article.json` |
+| Source | One AI-related news article found with NewsAPI (`/everything`, query `"artificial intelligence" OR "generative AI"` in the title or description, limited to AI-focused sites that aren't paywalled), full text extracted from its URL with `trafilatura` and saved to `data/source_article.json`. The article used: TechCrunch, *World Mechanics launches with $30 million to peer inside the AI that powers robots* (2026-12-09) |
 | Question or content task | Turn the article into a two-host podcast discussion: what happened, why it matters, and one key AI concept explained simply |
 | Audience | Bootcamp students learning AI who want to understand this week's news |
 | Content artifact | Podcast script, plus an optional MP3 |
@@ -29,7 +29,7 @@ Bootcamp students learning AI rarely have time to read the week's AI news in dep
 | Context method | Direct injection |
 | Why this context method fits one source | One news article is about 3,000–8,000 characters, which fits easily in `gpt-4o-mini`'s context window, so the model can see the whole source at once. Retrieval (chunking, embeddings, search) would add cost, build time and failure points without any benefit for a single short article. One direct call is the cheapest and fastest path for a one-day MVP, and it makes the context easy to show: it's saved to `output/context_sent.txt`. |
 | One known limitation | Full-text extraction fails on paywalled or JavaScript-heavy sites, and the script relies on one source with no independent fact-check |
-| Next improvement | _to be filled in after the first full run_ |
+| Next improvement | Add an automatic **fact check**: a second, cheap LLM pass (or exact matching for numbers, names and quotes) that checks each script line against `context_sent.txt` and flags anything the article doesn't support. Our test runs showed why it matters. They passed the format check but still sometimes merged two facts (e.g. "lower AI literacy" was attached to the wrong group of companies) or added a little general knowledge (a textbook definition of a hypersphere). |
 
 ## Source content and reuse
 
@@ -37,7 +37,73 @@ Bootcamp students learning AI rarely have time to read the week's AI news in dep
 
 ## Setup
 
-_To be completed in Step 12._
+**Prerequisites**
+- Python **3.10 or newer** (tested with 3.12). The code uses `str | None` type hints.
+- An **OpenAI API key** (script and audio). A **NewsAPI key** is only needed for `--refresh`, because the saved article in `data/` is used by default.
+- **ffmpeg**, only for the optional MP3: `brew install ffmpeg` (macOS) or `sudo apt install ffmpeg` (Linux).
+
+**Install**
+
+```bash
+git clone https://github.com/sajesh-s/ironhack-w2d5-mini-ai-creator-project.git
+cd ironhack-w2d5-mini-ai-creator-project
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Then open `.env` and fill in your keys.
+
+**Required packages** (`requirements.txt`)
+
+| Package | Used for |
+| --- | --- |
+| `requests` | NewsAPI search |
+| `trafilatura` | Full-text extraction from the article URL |
+| `python-dotenv` | Loading keys from `.env` |
+| `openai` | `gpt-4o-mini` script and `tts-1` audio |
+| `pydub` | Joining the audio clips into one MP3 (needs `ffmpeg`) |
+| `gradio` | Optional demo UI (`ui.py`) |
+| `audioop-lts` | Installed automatically on Python 3.13+, where `pydub`'s `audioop` module was removed |
+| `pytest` | Tests (development only) |
+
+**Environment variables** (in `.env`, never committed; `.env` is in `.gitignore`)
+
+| Variable | Needed for |
+| --- | --- |
+| `OPENAI_API_KEY` | Script generation and audio (required) |
+| `NEWS_API_KEY` | `python app.py --refresh` only |
+
+**Check the setup**
+
+```bash
+which python
+pytest
+```
+
+`which python` must point inside `.venv`. `pytest` should report 31 passed; the tests make no API calls.
+
+> **Troubleshooting:** `ModuleNotFoundError` usually means the wrong Python is active (for example conda `base` or an old venv). Run `deactivate`, then `source .venv/bin/activate`, and check `which python` again.
+
+**Cost:** one full run is a few cents. The script is one `gpt-4o-mini` call (two if the format retry is needed); the audio is about 2,500 characters of `tts-1`.
+
+## Project structure
+
+```
+app.py               entry point: runs the whole pipeline
+ui.py                optional browser demo (Gradio): article → script → podcast
+source_loader.py     NewsAPI search, full-text extraction, cleaning, load/save
+context_builder.py   builds and saves the exact context sent to the LLM
+prompt_builder.py    system and user messages (role, audience, grounding, format)
+llm_client.py        OpenAI call, format check, one automatic retry
+output_writer.py     format and grounding validation, saves the script
+audio.py             optional two-voice MP3
+test_*.py            31 unit tests (no API calls)
+data/                the saved source article
+output/              generated script, context evidence, MP3
+evidence/            error-case evidence (Step 11)
+```
 
 ## Run
 
@@ -49,6 +115,22 @@ python app.py --show-prompt   # also print the full prompt sent to the LLM
 ```
 
 `app.py` prints one numbered stage per step: (1) source, (2) inspect and clean, (3) select the context, (4) build the prompt, (5) generate the script with one automatic format retry, (6) save the script, (7) optional audio.
+
+### Demo UI (optional)
+
+```bash
+python ui.py
+```
+
+This opens http://127.0.0.1:7860 in your browser. The page runs the same pipeline as `app.py`, one button per stage:
+
+| Button | What it shows |
+| --- | --- |
+| 📰 **Get news article** | Choose *Latest AI article from NewsAPI* or *Saved article*. Shows the cleaned article: title, publisher, date, a link to the original, size, and all paragraphs |
+| ✍️ **Generate script** | Calls `gpt-4o-mini`. Shows the full prompt (system and user message with the source context) and the script as a conversation, with the "the article doesn't say" grounding moment highlighted |
+| 🎙️ **Generate podcast** | Makes the two-voice MP3 and plays it in the page |
+
+Each step has a run log with the same messages as `app.py`, including the `✗` error messages. Buttons only become active once the previous step has succeeded. Everything the UI creates goes to `output/ui/`, which git ignores, so the UI never overwrites the committed article, script or MP3.
 
 ### Pipeline flow (example run)
 
@@ -72,7 +154,7 @@ python app.py --show-prompt   # also print the full prompt sent to the LLM
 | 6 | `output_writer.save_script` | Write the validated script with a metadata header |
 | 7 | `audio.make_podcast_audio` (skip with `--no-audio`) | One `tts-1` call per turn (`onyx` / `nova`), joined into one MP3 |
 
-_Setup steps are completed in Step 12._
+First-time setup: see [Setup](#setup).
 
 ## Output
 
@@ -113,3 +195,13 @@ Every case prints a clear `✗` message and stops with exit code 1. **A failed r
 A word count outside 280–520 and speakers that don't alternate are warnings only.
 
 Tests: run `pytest` (31 tests, no API calls).
+
+## Limitations and next improvement
+
+**Limitations**
+- Full-text extraction fails on paywalled or JavaScript-heavy sites. The loader skips those candidates, which is why the search is limited to AI-focused sites that aren't paywalled.
+- One source and no independent fact-check: the script can only be as accurate as the article. The format check proves the structure and the grounding phrase, not that every sentence is true to the source.
+- The LLM output varies between runs (temperature 0.4), so each run gives a slightly different script. The committed script and MP3 are from the same run.
+
+**Next improvement**
+Add an automatic fact check: a second, cheap LLM pass (or exact matching for numbers, names and quotes) that checks each script line against `output/context_sent.txt` and flags anything the article doesn't support. Our test runs showed this is the remaining gap: scripts that passed the format check still occasionally merged two facts or added a little general knowledge.

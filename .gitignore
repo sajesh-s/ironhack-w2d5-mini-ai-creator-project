@@ -13,3 +13,6 @@ __pycache__/
 # output files
 podcast.mp3
 podcast_script.md
+
+# Files created by the demo UI (ui.py)
+output/ui/

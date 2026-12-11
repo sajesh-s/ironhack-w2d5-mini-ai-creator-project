@@ -185,8 +185,11 @@ def inspect_and_clean_source(article: dict, min_chars: int | None = None) -> dic
     return cleaned_article
 
 
-def fetch_and_save(query: str = DEFAULT_QUERY) -> dict | None:
+def fetch_and_save(query: str = DEFAULT_QUERY, path: Path | None = None) -> dict | None:
     """Try candidates in order; save the first one with at least MIN_CHARS of full text.
+
+    `path` defaults to SOURCE_PATH; the UI passes its own path so it never replaces the
+    committed source article.
 
     Prints one line per candidate (chars | source | title), so the run shows why an article was skipped.
     Returns the saved article dict, or None if no candidate was usable.
@@ -209,8 +212,9 @@ def fetch_and_save(query: str = DEFAULT_QUERY) -> dict | None:
         if length >= MIN_CHARS:
             # Save the first usable article with an ISO-formatted retrieval time.
             article = {**c, "text": text, "fetched_at": datetime.now(timezone.utc).isoformat()}
-            SOURCE_PATH.parent.mkdir(exist_ok=True)
-            with open(SOURCE_PATH, "w", encoding="utf-8") as f:
+            target = path or SOURCE_PATH
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with open(target, "w", encoding="utf-8") as f:
                 json.dump(article, f, indent=2, ensure_ascii=False)
             return article
 
