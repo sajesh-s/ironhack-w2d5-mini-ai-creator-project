@@ -52,6 +52,12 @@ def build_context(
     # Preserve complete paragraphs when the article body exceeds the safety limit.
     if len(article_text) > article_budget:
         article_text = _fit_paragraphs(article_text, article_budget)
+        if not article_text:
+            # The first paragraph alone is larger than the budget: never send an empty article.
+            raise ValueError(
+                f"✗ No complete paragraph fits the {max_chars}-character context limit. "
+                "Raise MAX_CONTEXT_CHARS or check the source cleaning."
+            )
         print(
             f"⚠ Article text was truncated at a paragraph boundary "
             f"to fit the {max_chars}-character context limit."

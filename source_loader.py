@@ -134,10 +134,21 @@ def clean_source_text(text: str | None) -> str:
     return "\n\n".join(paragraphs)
 
 
+def clean_title(title: str, source: str) -> str:
+    """Strip a trailing publisher suffix such as ' | TechCrunch' from the title."""
+    title = (title or "").strip()
+    if " | " in title:
+        head, _, tail = title.rpartition(" | ")
+        if source and tail.strip().lower() == source.strip().lower():
+            return head.strip()
+    return title
+
+
 def _print_inspection_summary(article: dict, text: str, stage: str) -> None:
     """Print the requested source details and text size for one inspection stage."""
-    # Count paragraphs from blank-line separators and words from whitespace.
-    paragraphs = [part for part in re.split(r"\n\s*\n", text.strip()) if part.strip()]
+    # Count non-empty lines as paragraphs: raw Trafilatura text uses one newline per
+    # paragraph, cleaned text uses blank lines, so this counts both the same way.
+    paragraphs = [line for line in text.splitlines() if line.strip()]
     print(f"{stage} source:")
     print(f"  Title      : {article.get('title', '')}")
     print(f"  Source     : {article.get('source', '')}")
@@ -157,7 +168,8 @@ def inspect_and_clean_source(article: dict, min_chars: int | None = None) -> dic
     # Show the original source, then clean and report the resulting text.
     _print_inspection_summary(article, raw_text, "Before cleaning")
     cleaned_text = clean_source_text(raw_text)
-    _print_inspection_summary(article, cleaned_text, "After cleaning")
+    cleaned_title = clean_title(article.get("title", ""), article.get("source", ""))
+    _print_inspection_summary({**article, "title": cleaned_title}, cleaned_text, "After cleaning")
 
     # Reject a source that becomes too short after removing extraction noise.
     minimum = MIN_CHARS if min_chars is None else min_chars
@@ -168,6 +180,7 @@ def inspect_and_clean_source(article: dict, min_chars: int | None = None) -> dic
 
     # Return a copy so callers can still inspect the original loaded record.
     cleaned_article = dict(article)
+    cleaned_article["title"] = cleaned_title
     cleaned_article["text"] = cleaned_text
     return cleaned_article
 
@@ -187,9 +200,11 @@ def fetch_and_save(query: str = DEFAULT_QUERY) -> dict | None:
     for c in candidates:
         # Report each extraction attempt so skipped pages are visible.
         text = extract_full_text(c["url"])
-        length = len(text) if text else 0
+        # Judge the CLEANED length, the same check load_source() applies later, so a
+        # refresh never overwrites a good saved article with one that will be rejected.
+        length = len(clean_source_text(text)) if text else 0
         status = "✓" if length >= MIN_CHARS else "✗"
-        print(f"  {status} {length:>6} chars | {c['source'][:18]:18} | {c['title'][:60]}")
+        print(f"  {status} {length:>6} chars (cleaned) | {c['source'][:18]:18} | {c['title'][:60]}")
 
         if length >= MIN_CHARS:
             # Save the first usable article with an ISO-formatted retrieval time.
@@ -213,24 +228,41 @@ def load_source(path: Path = SOURCE_PATH, min_chars: int | None = None) -> dict:
     if not path.exists():
         raise FileNotFoundError(f"✗ Source file not found: {path}. Run: python app.py --refresh")
     # Decode the saved JSON and return its inspected, cleaned form.
-    with open(path, encoding="utf-8") as f:
-        article = json.load(f)
+    try:
+        with open(path, encoding="utf-8") as f:
+            article = json.load(f)
+    except json.JSONDecodeError as error:
+        raise ValueError(
+            f"✗ Source file is corrupt ({path}: {error}). Run: python app.py --refresh"
+        ) from error
+    if not isinstance(article, dict):
+        raise ValueError(f"✗ Source file has an unexpected format: {path}. Run: python app.py --refresh")
     return inspect_and_clean_source(article, min_chars=min_chars)
 
 
 if __name__ == "__main__":
-    # Refresh the saved source, inspect it, and display a short terminal preview.
-    article = fetch_and_save()
-    if article:
-        # Convert expected source errors into concise command-line messages.
-        try:
-            article = load_source()
-        except (FileNotFoundError, ValueError) as error:
-            print(error)
-            raise SystemExit(1)
-        print("\n✓ Saved:", SOURCE_PATH)
-        print("  Title :", article["title"])
-        print("  Source:", article["source"])
-        print("  URL   :", article["url"])
-        print("  Chars :", len(article["text"]))
-        print("  Preview:", article["text"][:300].replace("\n", " "), "…")
+    # Default: load the SAVED article (reproducible, no network, no overwrite).
+    # Only `--refresh` fetches a new article and replaces data/source_article.json.
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Load (or refresh) the source article.")
+    parser.add_argument("--refresh", action="store_true",
+                        help="fetch a new article from NewsAPI and overwrite the saved one")
+    args = parser.parse_args()
+
+    if args.refresh and not fetch_and_save():
+        raise SystemExit(1)
+
+    # Convert expected source errors into concise command-line messages.
+    try:
+        article = load_source()
+    except (FileNotFoundError, ValueError) as error:
+        print(error)
+        raise SystemExit(1)
+
+    print("\n✓ Source ready:", SOURCE_PATH)
+    print("  Title :", article["title"])
+    print("  Source:", article["source"])
+    print("  URL   :", article["url"])
+    print("  Chars :", len(article["text"]))
+    print("  Preview:", article["text"][:300].replace("\n", " "), "…")
