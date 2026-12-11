@@ -1,0 +1,7 @@
+requests
+python-dotenv
+trafilatura
+openai
+pydub
+# pydub needs audioop, which was removed from Python 3.13+
+audioop-lts; python_version >= "3.13"
