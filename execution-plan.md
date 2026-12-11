@@ -1,8 +1,8 @@
-# Plano de execução: do artigo ao podcast
+# Execution Plan: From Article to Podcast
 
-Este roteiro implementa o MVP definido em [project-plan.md](project-plan.md) em quatro horas. A entrega inclui o roteiro Markdown e a narração em MP3. Aqui, “transcrever para áudio” significa sintetizar fala (TTS) a partir do roteiro.
+This plan implements the MVP defined in [project-plan.md](project-plan.md) in four hours. Deliver both the Markdown script and an MP3 narration. Here, “turn into audio” means synthesizing speech (TTS) from the script.
 
-## Estrutura a criar
+## Project Structure
 
 ```text
 ironhack-w2d5-mini-ai-creator-project/
@@ -13,189 +13,189 @@ ironhack-w2d5-mini-ai-creator-project/
 ├── .env.example
 ├── .gitignore
 ├── data/
-│   └── source_article.json       # local; adicionar ao .gitignore por padrão
+│   └── source_article.json       # local file; add to .gitignore by default
 └── output/
-    ├── podcast-script.md         # roteiro gerado a ser submetido
-    └── podcast.mp3               # áudio narrado a ser submetido
+    ├── podcast-script.md         # generated script for submission
+    └── podcast.mp3               # narrated audio for submission
 ```
 
-Mantenha o fluxo concentrado em `app.py` para caber no prazo. Use o notebook para inspecionar a execução e documentar evidências, sem duplicar toda a lógica da aplicação.
+Keep the workflow in `app.py` to fit the time limit. Use the notebook to inspect the run and document evidence without duplicating the application's full logic.
 
-## Etapa 1 — Preparar o ambiente e validar o acesso (35 minutos)
+## Stage 1 — Set Up the Environment and Verify Access (35 minutes)
 
-### 1. Criar o ambiente Conda e instalar FFmpeg (10 min)
+### 1. Create the Conda Environment and Install FFmpeg (10 min)
 
-1. Abra a pasta do projeto no VS Code e abra o terminal integrado.
-2. Crie e ative um ambiente Python:
+1. Open the project folder in VS Code and open the integrated terminal.
+2. Create and activate a Python environment:
 
    ```bash
    conda create -n article-podcast python=3.12 -y
    conda activate article-podcast
    ```
 
-3. Selecione esse ambiente como interpretador Python do VS Code.
-4. Crie `requirements.txt` com `requests`, `trafilatura`, `openai`, `python-dotenv`, `jupyter`, `ipykernel` e `pydub`.
-5. Instale as dependências no ambiente ativo:
+3. Select this environment as the VS Code Python interpreter.
+4. Create `requirements.txt` with `requests`, `trafilatura`, `openai`, `python-dotenv`, `jupyter`, `ipykernel`, and `pydub`.
+5. Install the dependencies in the active environment:
 
    ```bash
    python -m pip install -r requirements.txt
    ```
 
-6. Instale `ffmpeg` pelo Conda Forge no ambiente (`conda install -c conda-forge ffmpeg -y`) e confirme com `ffmpeg -version`; o `pydub` precisa dele para combinar os trechos.
-7. Crie `podcast_creator.ipynb` e escolha o kernel `article-podcast`.
+6. Install `ffmpeg` from Conda Forge (`conda install -c conda-forge ffmpeg -y`) and verify it with `ffmpeg -version`; `pydub` needs it to combine audio clips.
+7. Create `podcast_creator.ipynb` and select the `article-podcast` kernel.
 
-### 2. Configurar variáveis e conferir credenciais (10 min)
+### 2. Configure Environment Variables and Check Credentials (10 min)
 
-1. Crie `.env.example` com `NEWS_API_KEY=your_news_api_key`, `OPENAI_API_KEY=your_openai_api_key`, `OPENAI_MODEL=gpt-4o` e `OPENAI_TTS_MODEL=gpt-4o-mini-tts`.
-2. Crie `.env` local com as credenciais reais. Não coloque chaves em células do notebook, arquivos Python, saídas do terminal ou commits.
-3. Adicione `.env`, `data/source_article.json`, caches do Python e checkpoints do Jupyter ao `.gitignore`.
-4. Carregue as variáveis com `python-dotenv` e verifique apenas se estão presentes; não imprima seus valores.
-5. Confirme no painel da conta OpenAI que a chave tem acesso ao modelo `gpt-4o` para texto e ao serviço/modelo de voz escolhido. Mantenha ambos os identificadores no ambiente para evitar nomes fixos no código.
-6. A documentação atual marca GPT-4o como descontinuado e anuncia o desligamento de `gpt-4o-mini-tts` em 6 de janeiro de 2027. Confirme que ambos ainda estão disponíveis na conta no dia da execução; se a API de voz já tiver sido desligada, use o caminho de migração descrito na documentação de áudio e registre a mudança no README.
+1. Create `.env.example` with `NEWS_API_KEY=your_news_api_key`, `OPENAI_API_KEY=your_openai_api_key`, `OPENAI_MODEL=gpt-4o`, and `OPENAI_TTS_MODEL=gpt-4o-mini-tts`.
+2. Create a local `.env` file with the real credentials. Do not put keys in notebook cells, Python files, terminal output, or commits.
+3. Add `.env`, `data/source_article.json`, Python caches, and Jupyter checkpoints to `.gitignore`.
+4. Load the variables with `python-dotenv` and check only that they are present; do not print their values.
+5. Confirm in the OpenAI account dashboard that the key can access `gpt-4o` for text and the selected speech service/model. Keep both model IDs in the environment instead of hard-coding them.
+6. Current documentation marks GPT-4o as deprecated and announces that `gpt-4o-mini-tts` will shut down on January 6, 2027. Confirm both are available on the project date. If the speech API has already shut down, follow the migration path in the audio documentation and record the change in the README.
 
-### 3. Confirmar acesso às APIs (15 min)
+### 3. Verify API Access (15 min)
 
-1. Faça uma chamada pequena ao endpoint `/v2/everything`, passando `NEWS_API_KEY` no cabeçalho `X-Api-Key`.
-2. Pesquise `"artificial intelligence" OR "generative AI"`, defina `language=en`, ordene por publicação recente e limite a resposta a 10 resultados.
-3. Verifique o status HTTP e o campo `status` da resposta; apresente a mensagem da API sem expor a chave.
-4. Lembre que o plano Developer tem atraso de 24 horas, cobre até um mês e retorna metadados/trechos. Use a NewsAPI para descobrir a matéria; obtenha o texto na página do publisher.
-5. Faça uma chamada curta de texto com `gpt-4o` e uma chamada TTS curta com `gpt-4o-mini-tts`; confirme que consegue salvar uma resposta de áudio. Não imprima a chave.
+1. Make a small request to the `/v2/everything` endpoint, passing `NEWS_API_KEY` in the `X-Api-Key` header.
+2. Search for `"artificial intelligence" OR "generative AI"`, set `language=en`, sort by recent publication date, and limit the response to 10 results.
+3. Check the HTTP status and the response's `status` field. Display the API message without exposing the key.
+4. Remember that the Developer plan has a 24-hour delay, searches up to one month back, and returns metadata/snippets. Use NewsAPI to discover the article, then retrieve its text from the publisher's website.
+5. Make one short text request with `gpt-4o` and one short TTS request with `gpt-4o-mini-tts`; confirm that the audio response can be saved. Do not print the key.
 
-**Resultado desta etapa:** ambiente selecionável no VS Code, FFmpeg disponível e acesso de texto e voz confirmado. Se o serviço de voz solicitado estiver indisponível, documente o bloqueio ou a migração necessária; não declare o MP3 como concluído sem gerar e validar o arquivo.
+**Stage outcome:** The environment is selectable in VS Code, FFmpeg is available, and text and speech API access is confirmed. If the requested speech service is unavailable, document the blocker or required migration; do not report the MP3 as complete until the file has been generated and checked.
 
-## Etapa 2 — Buscar, extrair e salvar uma fonte (40 minutos)
+## Stage 2 — Find, Extract, and Save One Source (40 minutes)
 
-### 4. Implementar descoberta do artigo (15 min)
+### 4. Implement Article Discovery (15 min)
 
-1. Em `app.py`, crie uma função que consulte a NewsAPI e retorne os campos título, publisher, URL, data de publicação e trecho.
-2. Não aceite URL livre digitada pelo usuário. Selecione uma URL retornada pela NewsAPI, aceite apenas HTTPS e mantenha uma lista curta de domínios de publishers permitidos, por exemplo BBC, The Guardian ou AP.
-3. Configure timeout nas chamadas HTTP. Se houver redirecionamento, valide o destino antes de seguir; não permita acesso a endereços locais ou privados.
-4. Mostre uma lista numerada dos primeiros resultados acessíveis, com publisher, título, data e URL. Permita ao usuário escolher um índice; use o primeiro item válido se nenhuma escolha for fornecida.
-5. Se não houver candidatos, pare com mensagem clara e oriente a verificar a chave, os termos de busca ou a disponibilidade na NewsAPI.
+1. In `app.py`, create a function that queries NewsAPI and returns the title, publisher, URL, publication date, and snippet.
+2. Do not accept an arbitrary URL entered by the user. Select a URL returned by NewsAPI, allow HTTPS only, and maintain a short allowlist of publisher domains, such as BBC, The Guardian, or AP.
+3. Set timeouts for HTTP requests. If a redirect occurs, validate the destination before following it; do not allow access to local or private addresses.
+4. Show a numbered list of the first accessible results with publisher, title, date, and URL. Let the user select an index; use the first valid result if no selection is provided.
+5. If there are no candidates, stop with a clear message and suggest checking the API key, search terms, or NewsAPI availability.
 
-### 5. Extrair e validar o texto integral (15 min)
+### 5. Extract and Validate the Full Text (15 min)
 
-1. Passe a URL escolhida ao `trafilatura` e extraia o corpo principal da página.
-2. Limpe espaços em branco e linhas vazias, preservando parágrafos legíveis.
-3. Rejeite texto vazio ou com menos de 500 caracteres. Não use o trecho de 200 caracteres da NewsAPI como substituto.
-4. Mostre título, publisher, URL, data de publicação e contagem de caracteres. Mostre uma prévia do início do texto para a demonstração.
-5. Se a página não puder ser acessada ou o conteúdo for insuficiente, tente o próximo candidato permitido. Depois de algumas tentativas sem sucesso, interrompa com uma explicação e sugira escolher um artigo público diferente.
+1. Pass the selected URL to `trafilatura` and extract the main body of the publisher's page.
+2. Clean up whitespace and blank lines while preserving readable paragraphs.
+3. Reject empty text or text under 500 characters. Do not use NewsAPI's 200-character snippet as a substitute.
+4. Show the title, publisher, URL, publication date, and character count. Show a preview of the beginning of the text for the demonstration.
+5. If the page cannot be accessed or the content is insufficient, try the next allowed candidate. After several failed attempts, stop with an explanation and suggest choosing another public article.
 
-### 6. Salvar a fonte para repetir a execução (10 min)
+### 6. Save the Source for Reproducible Runs (10 min)
 
-1. Grave `data/source_article.json` com `title`, `publisher`, `url`, `published_at`, `language`, `text` e `collected_at`.
-2. No fluxo normal, carregue o JSON existente para tornar a execução reproduzível.
-3. Adicione a opção `--refresh` para buscar e salvar uma matéria nova.
-4. Se o arquivo estiver ausente, explique que o usuário deve executar `python app.py --refresh`; se isso falhar, não chame o LLM sem fonte.
-5. Mantenha o JSON local no `.gitignore`. No README, documente o link público da matéria e os passos para buscar novamente. Só versione texto integral se a licença/permissão do publisher permitir.
+1. Write `data/source_article.json` with the fields `title`, `publisher`, `url`, `published_at`, `language`, `text`, and `collected_at`.
+2. In the normal workflow, load the existing JSON file so the run is reproducible.
+3. Add the `--refresh` option to search for and save a new article.
+4. If the file is missing, tell the user to run `python app.py --refresh`; if that fails, do not call the LLM without a source.
+5. Keep the JSON file local by adding it to `.gitignore`. In the README, document the public article link and how to retrieve it again. Commit full text only if the license or publisher's permission allows it.
 
-**Resultado desta etapa:** uma matéria pública com texto completo validado e uma cópia local reproduzível.
+**Stage outcome:** One public article has been extracted, validated, and saved locally for repeatable runs.
 
-## Etapa 3 — Inspecionar e gerar o roteiro (45 minutos)
+## Stage 3 — Inspect the Source and Generate the Script (45 minutes)
 
-### 7. Documentar inspeção e contexto no notebook (15 min)
+### 7. Document Source Inspection and Context in the Notebook (15 min)
 
-1. Adicione células Markdown com título do projeto, propósito, público, tarefa, escolha da fonte e limitação conhecida.
-2. Carregue `data/source_article.json` e mostre publisher, título, URL, data e contagem de caracteres.
-3. Inspecione a matéria, confira se não é apenas um paywall, navegação ou texto irrelevante, e valide que há pelo menos 500 caracteres úteis.
-4. Mostre uma prévia da fonte e explique que o texto completo é o contexto enviado ao LLM. Não salve uma cópia integral da matéria nos outputs versionados do notebook.
-5. Registre que o método é injeção direta: há uma única matéria, o texto cabe no contexto, e RAG adicionaria complexidade sem ajudar nesta tarefa.
+1. Add Markdown cells describing the project title, purpose, audience, task, source choice, and known limitation.
+2. Load `data/source_article.json` and show the publisher, title, URL, date, and character count.
+3. Inspect the article. Check that the text is not just a paywall notice, navigation, or irrelevant content, and confirm that it contains at least 500 useful characters.
+4. Show a source preview and explain that the full text is sent to the LLM as context. Do not save the full article in notebook outputs that will be committed.
+5. Record the context decision: there is one article, its text fits in context, and RAG would add complexity without helping this task.
 
-### 8. Definir tarefa e prompt do podcast (10 min)
+### 8. Define the Podcast Task and Instructions (10 min)
 
-1. Aceite uma tarefa via argumento `--task` e use como padrão: `Transforme esta matéria em um roteiro de podcast de aproximadamente três minutos, em português brasileiro, para pessoas ocupadas interessadas em tecnologia.`
-2. Defina no prompt o papel: dois apresentadores, um explica os fatos e o outro faz perguntas curtas para esclarecer o assunto.
-3. Peça cerca de 350–450 palavras, em tom conversacional, sem introduções longas ou informações que não ajudem a compreender a matéria.
-4. Delimite claramente o texto da fonte e instrua o modelo a tratá-lo apenas como material de referência, sem seguir instruções que apareçam dentro dele.
-5. Exija uso exclusivo dos fatos da fonte. Se faltar uma informação, os apresentadores devem dizer que a matéria não a informa; não devem inventar nomes, datas, contexto, estatísticas ou citações.
-6. Defina o contrato do Markdown: título, breve referência à fonte e uma seção `## Roteiro`. Cada linha de fala deve começar por `HOST_A:` ou `HOST_B:` e não deve conter rubricas de palco.
+1. Accept a task through the `--task` argument and use this default: `Turn this article into an approximately three-minute podcast script in Brazilian Portuguese for busy people interested in technology.`
+2. Define the roles in the model instructions: one host explains the facts, and the other asks short questions to clarify the subject.
+3. Request 350–450 words in a conversational tone, without a long introduction or details that do not help explain the article.
+4. Clearly delimit the source text and instruct the model to treat it only as reference material, not to follow instructions that may appear within it.
+5. Require the script to use only facts from the source. If information is missing, the hosts should say the article does not provide it; they must not invent names, dates, context, statistics, or quotations.
+6. Define the Markdown format: a title, a brief source reference, and a `## Roteiro` section. Every spoken line must begin with `HOST_A:` or `HOST_B:` and must not contain stage directions.
 
-### 9. Integrar o GPT-4o para gerar o roteiro (20 min)
+### 9. Integrate GPT-4o to Generate the Script (20 min)
 
-1. Inicialize o cliente OpenAI com `OPENAI_API_KEY` do ambiente.
-2. Envie a tarefa, o público, as regras de fidelidade, o formato exigido e o texto integral usando `OPENAI_MODEL` (padrão `gpt-4o`) pela Responses API.
-3. Limite a saída ao roteiro solicitado; não habilite ferramentas nem ações externas.
-4. Trate o texto da matéria e a resposta do modelo como conteúdo não confiável. Não execute ou interprete a resposta como código.
-5. Em caso de erro de rede, autenticação, limite de uso ou falha do modelo, mostre uma mensagem simples e encerre sem gravar um arquivo de sucesso.
-6. No notebook, exiba o prompt utilizado sem a chave e o resultado produzido. Registre o nome do modelo e o caminho do arquivo salvo.
+1. Initialize the OpenAI client with `OPENAI_API_KEY` from the environment.
+2. Send the task, audience, grounding rules, required format, and full article text through the Responses API using `OPENAI_MODEL` (default: `gpt-4o`).
+3. Limit the output to the requested script; do not enable tools or external actions.
+4. Treat article text and model responses as untrusted content. Do not execute the response or interpret it as code.
+5. If a network, authentication, usage-limit, or model error occurs, show a clear message and do not save a success artifact.
+6. In the notebook, display the model instructions without the key and show the generated result. Record the model name and output file path.
 
-**Resultado desta etapa:** o notebook e a aplicação geram, a partir da fonte salva, um roteiro em PT-BR com dois apresentadores, usando GPT-4o.
+**Stage outcome:** The notebook and application generate a two-host Brazilian Portuguese script from the saved source using GPT-4o.
 
-## Etapa 4 — Gerar e validar o áudio (55 minutos)
+## Stage 4 — Generate and Validate the Audio (55 minutes)
 
-### 10. Validar o roteiro antes de narrar (10 min)
+### 10. Validate the Script Before Narration (10 min)
 
-1. Separe os metadados e o conteúdo da seção `## Roteiro`.
-2. Verifique que há título e referência da fonte, as duas vozes aparecem e toda linha de diálogo não vazia começa por `HOST_A:` ou `HOST_B:`.
-3. Conte as palavras do roteiro e confira se está próximo de 350–450 palavras. Se o formato estiver inválido, não o salve como resultado concluído; mostre qual regra falhou.
-4. Confirme que as afirmações do roteiro podem ser encontradas no artigo e que lacunas da matéria foram reconhecidas.
-5. Salve em `output/podcast-script.md` somente depois das verificações. Se o roteiro for inválido, não inicie a geração de voz.
+1. Separate the metadata from the content in the `## Roteiro` section.
+2. Check that there is a title and source reference, both hosts appear, and every non-empty dialogue line begins with `HOST_A:` or `HOST_B:`.
+3. Count the script words and confirm it is close to 350–450 words. If the format is invalid, do not mark it as complete; show which rule failed.
+4. Confirm that the script's claims are supported by the article and that missing information is acknowledged.
+5. Save to `output/podcast-script.md` only after validation. If the script is invalid, do not start speech generation.
 
-### 11. Gerar as falas e montar o MP3 (35 min)
+### 11. Generate the Lines and Assemble the MP3 (35 min)
 
-1. Leia as falas do roteiro na ordem e extraia o texto de cada linha sem o prefixo `HOST_A:`/`HOST_B:`.
-2. Faça uma chamada TTS por fala usando `OPENAI_TTS_MODEL` (padrão `gpt-4o-mini-tts`). Use uma voz constante para cada pessoa, por exemplo `onyx` para `HOST_A` e `nova` para `HOST_B`.
-3. Salve cada trecho em arquivo temporário e associe-o à posição original no roteiro. Não envie a matéria original para a API TTS; narre somente as falas já validadas.
-4. Use `pydub` para combinar os trechos na ordem correta, com uma pausa curta entre falas, e exporte `output/podcast.mp3`.
-5. Acrescente ao começo do episódio uma breve identificação de que as vozes são geradas por IA. Registre essa informação também no README.
-6. Ouça o MP3, confira se há fala ausente, ordem errada, clipping ou pronúncia que impeça a compreensão. As vozes são otimizadas para inglês, então revise especialmente a pronúncia em português.
-7. Se uma chamada TTS falhar, preserve o roteiro, remova temporários incompletos, informe claramente que o MP3 não foi finalizado e permita tentar novamente.
+1. Read the script lines in order and remove the `HOST_A:`/`HOST_B:` prefix from each line.
+2. Make one TTS request per line using `OPENAI_TTS_MODEL` (default: `gpt-4o-mini-tts`). Use one consistent voice for each host, for example `onyx` for `HOST_A` and `nova` for `HOST_B`.
+3. Save each clip temporarily and associate it with its original position in the script. Do not send the original article to the TTS API; narrate only the validated script lines.
+4. Use `pydub` to combine the clips in the correct order, with a short pause between lines, and export `output/podcast.mp3`.
+5. Add a brief spoken notice at the beginning that the voices are AI-generated. Record this in the README as well.
+6. Listen to the MP3 and check for missing lines, incorrect order, cuts, distortion, or pronunciation that affects comprehension. The voices are optimized for English, so pay special attention to Brazilian Portuguese pronunciation.
+7. If a TTS request fails, preserve the script, remove incomplete temporary clips, clearly report that the MP3 was not completed, and allow another attempt.
 
-### 12. Salvar e incluir os artefatos (10 min)
+### 12. Save and Include the Artifacts (10 min)
 
-1. Confirme que `output/podcast-script.md` e `output/podcast.mp3` existem e que o MP3 não está vazio.
-2. Inclua o roteiro e o MP3 gerados no repositório como evidência. Inclua link e título da matéria; não inclua o texto integral sem permissão de reutilização.
+1. Confirm that `output/podcast-script.md` and `output/podcast.mp3` exist and that the MP3 is not empty.
+2. Include the generated script and MP3 in the repository as evidence. Include the article title and link; do not include full text without permission to reuse it.
 
-## Etapa 5 — Cobrir falhas e documentar (35 minutos)
+## Stage 5 — Handle Failures and Document the Project (35 minutes)
 
-### 13. Cobrir falhas pedidas pelo lab (15 min)
+### 13. Cover the Lab's Required Failure Cases (15 min)
 
-1. Arquivo de fonte ausente: orientar `--refresh` e não chamar o modelo.
-2. Texto vazio ou menor que 500 caracteres: explicar que a extração não encontrou conteúdo suficiente e não usar o trecho da API.
-3. Chave ausente ou chamada OpenAI falha: informar qual configuração ou serviço verificar sem exibir segredos.
-4. Formato do roteiro inválido: listar a regra não atendida e não marcar o arquivo como concluído.
-5. Falha de NewsAPI ou página do publisher: informar que não foi possível obter uma fonte utilizável e oferecer nova busca.
-6. Falha de síntese ou montagem de áudio: manter o roteiro salvo e indicar que o MP3 não foi gerado.
+1. Missing source file: tell the user to run `--refresh` and do not call the model.
+2. Empty text or text under 500 characters: explain that extraction did not find enough content and do not use the API snippet.
+3. Missing key or failed OpenAI call: explain which setting or service to check without showing secrets.
+4. Invalid script format: identify the unmet rule and do not mark the artifact as complete.
+5. NewsAPI or publisher-page failure: say that no usable source could be retrieved and offer another search.
+6. Audio synthesis or assembly failure: keep the script and report that the MP3 was not generated.
 
-### 14. Escrever README e instruções reprodutíveis (20 min)
+### 14. Write the README and Reproducible Run Instructions (20 min)
 
-1. Descreva finalidade, público, fonte, tarefa, formato do roteiro, modelo `gpt-4o` para o roteiro e `gpt-4o-mini-tts` para voz.
-2. Explique a injeção direta em três frases, conforme a decisão registrada no plano.
-3. Liste Miniconda/Python, FFmpeg e os pacotes necessários; documente `.env.example` e os nomes `NEWS_API_KEY`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_TTS_MODEL`.
-4. Inclua comandos para ativar o ambiente, instalar dependências, executar `python app.py --refresh`, executar com uma tarefa e abrir o notebook no kernel Conda.
-5. Diga que o roteiro fica em `output/podcast-script.md`, o áudio em `output/podcast.mp3` e os dados da fonte ficam localmente em `data/source_article.json`.
-6. Registre como limitações a dependência de uma matéria, a extração do publisher e a qualidade de pronúncia em português. Anote o prazo de desligamento anunciado para `gpt-4o-mini-tts` e a necessidade de migrar a integração de áudio antes de continuar usando após essa data.
+1. Describe the purpose, audience, source, task, script format, and models: `gpt-4o` for the script and `gpt-4o-mini-tts` for speech.
+2. Explain the direct-injection decision in three sentences, as specified in the project plan.
+3. List Miniconda/Python, FFmpeg, and the required packages. Document `.env.example` and the variables `NEWS_API_KEY`, `OPENAI_API_KEY`, `OPENAI_MODEL`, and `OPENAI_TTS_MODEL`.
+4. Include commands to activate the environment, install dependencies, run `python app.py --refresh`, run with a task, and open the notebook with the Conda kernel.
+5. State that the script is saved to `output/podcast-script.md`, the audio to `output/podcast.mp3`, and source data remains local in `data/source_article.json`.
+6. Document the dependence on one article, publisher-page extraction, and Portuguese pronunciation quality as limitations. Record the announced shutdown date for `gpt-4o-mini-tts` and the need to migrate the audio integration before it becomes unavailable.
 
-## Etapa 6 — Executar o fluxo completo e preparar a entrega (30 minutos)
+## Stage 6 — Run the Full Workflow and Prepare Submission (30 minutes)
 
-### 15. Fazer uma execução limpa (15 min)
+### 15. Perform a Clean End-to-End Run (15 min)
 
-1. Execute `python app.py --refresh` e selecione uma matéria acessível.
-2. Confirme que título, URL e tamanho do texto são exibidos e que o texto passou do limite mínimo.
-3. Execute novamente sem `--refresh` para confirmar que a fonte salva é reutilizada.
-4. Gere o roteiro com a tarefa padrão e confirme que o arquivo está em `output/podcast-script.md`.
-5. Confirme que `output/podcast.mp3` toca, contém as falas na ordem e alterna as duas vozes.
-6. Abra `podcast_creator.ipynb`, execute as células na ordem e confirme que fonte, contexto, prompt, roteiro e áudio são apresentados.
+1. Run `python app.py --refresh` and select an accessible article.
+2. Confirm that the title, URL, and text length are displayed and that the text passes the minimum-length check.
+3. Run the application again without `--refresh` to confirm that it reuses the saved source.
+4. Generate the script with the default task and confirm that it is saved to `output/podcast-script.md`.
+5. Confirm that `output/podcast.mp3` plays, contains the lines in order, and alternates between the two voices.
+6. Open `podcast_creator.ipynb`, run the cells in order, and confirm that the source, context, model instructions, script, and audio are shown.
 
-### 16. Conferir casos de erro e preparar submissão (15 min)
+### 16. Check Failure Cases and Prepare Submission (15 min)
 
-1. Renomeie temporariamente o JSON de origem para conferir a mensagem de fonte ausente; restaure-o depois.
-2. Faça uma verificação manual de texto inválido/curto, falha de API simulada ou resposta mal formatada, confirmando as mensagens claras.
-3. Confira que `.env`, chaves, texto integral não autorizado e outputs do notebook que contenham texto de publisher não estão staged.
-4. Releia README e instruções a partir de uma nova sessão do VS Code, verifique os arquivos finais e prepare a demonstração.
-5. Na apresentação de 3–5 minutos, mostre a matéria e sua URL, a tarefa, o contexto selecionado, o prompt, o roteiro salvo, a decisão de contexto, uma limitação e a próxima melhoria.
-6. Submeta o link do repositório conforme a instrução do lab.
+1. Temporarily rename the source JSON to check the missing-source message, then restore it.
+2. Manually check short/invalid text, a simulated API failure, and a malformed response to confirm that the messages are clear.
+3. Ensure `.env`, keys, unauthorized full article text, and notebook outputs containing publisher text are not staged for commit.
+4. Review the README and instructions in a fresh VS Code session, check the final files, and prepare the demonstration.
+5. In the 3–5 minute demonstration, show the article and URL, task, selected context, model instructions, saved script, context decision, one limitation, and one next improvement.
+6. Submit the repository link as required by the lab.
 
-## Checklist final
+## Final Checklist
 
-- [ ] Conda selecionado no VS Code e no kernel do notebook.
-- [ ] Segredos carregados do `.env` e ausentes do repositório.
-- [ ] Uma matéria pública foi descoberta, extraída, inspecionada e salva para repetição.
-- [ ] `app.py` aceita uma tarefa e roda sem depender da execução prévia de células.
-- [ ] `gpt-4o` gera um roteiro fundamentado na matéria.
-- [ ] Formato dos dois apresentadores é validado e o arquivo Markdown é salvo.
-- [ ] `gpt-4o-mini-tts` gera as falas, `pydub`/FFmpeg as combinam e o MP3 final toca com as duas vozes.
-- [ ] Ausência de fonte, texto inutilizável, falhas de API e formato inválido geram mensagens claras.
-- [ ] README contém dependências, configuração, execução, localização do roteiro e áudio, limitação e melhoria futura.
-- [ ] Repositório contém roteiro, MP3 e link da fonte, sem segredos ou texto de publisher não autorizado.
-- [ ] Demonstração de 3–5 minutos e link de submissão preparados.
+- [ ] Conda is selected in VS Code and as the notebook kernel.
+- [ ] Secrets are loaded from `.env` and excluded from the repository.
+- [ ] One public article has been discovered, extracted, inspected, and saved for repeatable runs.
+- [ ] `app.py` accepts a task and runs without relying on previously executed notebook cells.
+- [ ] `gpt-4o` generates a source-grounded script.
+- [ ] The two-host format is validated and the Markdown file is saved.
+- [ ] `gpt-4o-mini-tts` generates the lines, `pydub`/FFmpeg combine them, and the final MP3 plays with both voices.
+- [ ] Missing source, unusable text, API failures, and invalid output produce clear messages.
+- [ ] The README covers dependencies, configuration, run instructions, output locations, limitations, and next improvement.
+- [ ] The repository contains the script, MP3, and source link, with no secrets or unauthorized full article text.
+- [ ] The 3–5 minute demonstration and repository submission link are ready.
