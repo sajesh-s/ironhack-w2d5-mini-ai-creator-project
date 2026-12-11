@@ -12,12 +12,13 @@ from openai import (
     RateLimitError,
 )
 
+from output_writer import count_words, validate_script
 from prompt_builder import CONTEXT_PATH, build_prompt
 
 
 # Keep model settings in one place so the app and output writer can reuse them.
 MODEL = "gpt-4o-mini"
-TEMPERATURE = 0.7
+TEMPERATURE = 0.4   # natural conversation, but fewer ignored rules than 0.7
 
 
 def generate_script(messages: list[dict[str, str]]) -> str | None:
@@ -61,6 +62,46 @@ def generate_script(messages: list[dict[str, str]]) -> str | None:
     return response.choices[0].message.content
 
 
+def generate_valid_script(messages: list[dict[str, str]]) -> str | None:
+    """Generate a script, check it, and ask the model ONCE to fix it if the check fails.
+
+    Returns a script that passes validate_script, or None (with a clear message).
+    """
+    script = generate_script(messages)
+    if script is None:
+        return None
+
+    errors, warnings = validate_script(script)
+    if errors:
+        print("⚠ Output does not match the requested format; asking the model to fix it once:")
+        for error in errors:
+            print(f"   - {error}")
+        # Show the model its own answer plus the exact problems, then retry once.
+        retry_messages = [
+            *messages,
+            {"role": "assistant", "content": script},
+            {"role": "user", "content": (
+                "Rewrite the script so it follows every rule. Fix these problems:\n- "
+                + "\n- ".join(errors)
+                + "\nReturn only the corrected script."
+            )},
+        ]
+        script = generate_script(retry_messages)
+        if script is None:
+            return None
+        errors, warnings = validate_script(script)
+        if errors:
+            print("✗ Output format invalid after one retry:")
+            for error in errors:
+                print(f"   - {error}")
+            return None
+
+    for warning in warnings:
+        print(f"⚠ {warning}")
+    print(f"✓ Script passed the format check ({count_words(script)} spoken words).")
+    return script
+
+
 def main() -> None:
     """Build a prompt from the saved context and print the returned script."""
     # Guide the user to complete the earlier steps if the context file is absent.
@@ -71,8 +112,9 @@ def main() -> None:
 
     # Reuse the same prompt builder that prints the full prompt in step 6.
     context = CONTEXT_PATH.read_text(encoding="utf-8")
-    script = generate_script(build_prompt(context))
+    script = generate_valid_script(build_prompt(context))
     if script:
+        print()
         print(script)
 
 
