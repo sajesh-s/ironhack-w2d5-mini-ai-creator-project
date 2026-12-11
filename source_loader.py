@@ -117,7 +117,7 @@ def clean_source_text(text: str | None) -> str:
             paragraphs.append(" ".join(current_lines))
             current_lines.clear()
 
-    # Normalize each line before filtering it, preserving paragraph boundaries.
+    # Normalize each extracted line; Trafilatura commonly uses one newline per paragraph.
     for raw_line in (text or "").splitlines():
         line = re.sub(r"\s+", " ", raw_line).strip()
         if not line:
@@ -128,6 +128,7 @@ def clean_source_text(text: str | None) -> str:
         if len(line) < MIN_LINE_CHARS:
             continue
         current_lines.append(line)
+        finish_paragraph()
 
     finish_paragraph()
     return "\n\n".join(paragraphs)
