@@ -9,3 +9,7 @@ __pycache__/
 # OS / editor
 .DS_Store
 .vscode/
+
+# output files
+podcast.mp3
+podcast_script.md
