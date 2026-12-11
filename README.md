@@ -50,6 +50,28 @@ python app.py --show-prompt   # also print the full prompt sent to the LLM
 
 `app.py` prints one numbered stage per step: (1) source, (2) inspect and clean, (3) select the context, (4) build the prompt, (5) generate the script with one automatic format retry, (6) save the script, (7) optional audio.
 
+### Pipeline flow (example run)
+
+```
+[1/7] Getting the source article        → saved TechCrunch article
+[2/7] Inspecting and cleaning           → 8,039 → 8,066 chars, 28 paragraphs, title suffix removed
+[3/7] Selecting the context             → 8,334 chars saved to output/context_sent.txt + preview
+[4/7] Building the prompt               → system 2,051 chars · user 8,571 chars
+[5/7] Generating with gpt-4o-mini       → ✓ passed the format check (374 words), first try
+[6/7] Saving the script                 → output/podcast_script.md (+ script printed)
+[7/7] Two-voice audio                   → output/podcast.mp3 (156 seconds)
+```
+
+| Stage | Module · function | What happens |
+| --- | --- | --- |
+| 1 | `source_loader.fetch_and_save` (only with `--refresh`) | Search NewsAPI, extract the full text with `trafilatura`, save `data/source_article.json` |
+| 2 | `source_loader.load_source` | Load the saved article, remove boilerplate, strip the publisher suffix from the title, reject text under 1,500 characters |
+| 3 | `context_builder.build_context` | Header plus the whole cleaned article (direct injection), saved as evidence |
+| 4 | `prompt_builder.build_prompt` | System message (role, audience, grounding, format) plus user message (task and source between markers) |
+| 5 | `llm_client.generate_valid_script` | `gpt-4o-mini` call, format and grounding check, one automatic retry if the check fails |
+| 6 | `output_writer.save_script` | Write the validated script with a metadata header |
+| 7 | `audio.make_podcast_audio` (skip with `--no-audio`) | One `tts-1` call per turn (`onyx` / `nova`), joined into one MP3 |
+
 _Setup steps are completed in Step 12._
 
 ## Output
