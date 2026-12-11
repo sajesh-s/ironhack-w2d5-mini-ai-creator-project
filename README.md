@@ -1,3 +1,5 @@
+# Mini AI Creator Project
+
 **Mini project: one-source NotebookLM-style creator**
 
 ## Start here
