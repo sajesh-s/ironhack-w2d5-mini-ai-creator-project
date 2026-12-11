@@ -92,4 +92,24 @@ _Setup steps are completed in Step 12._
 
 ## Error handling
 
-_To be completed in Step 11._
+Every case prints a clear `✗` message and stops with exit code 1. **A failed run never overwrites the saved article, script or audio.** The full terminal output for each case is in [evidence/error_cases.md](evidence/error_cases.md).
+
+| Case | How it was triggered | Message |
+| --- | --- | --- |
+| Source file is missing | moved `data/source_article.json` away | `✗ Source file not found: data/source_article.json. Run: python app.py --refresh` |
+| Source has no usable text | article text replaced with boilerplate | `✗ Source has no usable text (46 chars). Try --refresh.` |
+| Source file is corrupt (extra) | truncated JSON | `✗ Source file is corrupt (…). Run: python app.py --refresh` |
+| LLM call fails | `OPENAI_API_KEY=sk-invalid-test-key` | `✗ OpenAI authentication failed. Check that OPENAI_API_KEY is valid.` |
+| API key missing (extra) | `OPENAI_API_KEY=` | `✗ OPENAI_API_KEY is missing. Add it to your environment or .env file.` |
+| Output does not match the format | simulated bad model output ([simulate_format_failure.py](evidence/simulate_format_failure.py)) | `⚠ … asking the model to fix it once` with the exact errors; if it fails again: `✗ Output format invalid after one retry`, and the rejected script is saved to `output/podcast_script_invalid.md` |
+| Audio fails (optional step) | no `ffmpeg` or a TTS error | `✗ ffmpeg is not installed…` / `⚠ Audio was not created, but the script was saved successfully.` |
+
+**The format check** (`output_writer.validate_script`) requires that:
+- every line starts with `HOST_A: ` or `HOST_B: `
+- both hosts speak
+- there are at least 8 lines
+- a HOST_A line contains "the article doesn't say"
+
+A word count outside 280–520 and speakers that don't alternate are warnings only.
+
+Tests: run `pytest` (31 tests, no API calls).
