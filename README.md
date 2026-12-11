@@ -41,11 +41,32 @@ _To be completed in Step 12._
 
 ## Run
 
-_To be completed in Step 12._
+```bash
+python app.py                 # full pipeline: saved article → script → MP3
+python app.py --refresh       # fetch a new AI article from NewsAPI first
+python app.py --no-audio      # script only, skip the MP3
+python app.py --show-prompt   # also print the full prompt sent to the LLM
+```
+
+`app.py` prints one numbered stage per step: (1) source, (2) inspect and clean, (3) select the context, (4) build the prompt, (5) generate the script with one automatic format retry, (6) save the script, (7) optional audio.
+
+_Setup steps are completed in Step 12._
 
 ## Output
 
-_To be completed in Step 12._
+| File | What it is |
+| --- | --- |
+| `output/podcast_script.md` | **The generated artifact.** A header (article title, publisher, URL, dates, model, word count) and the validated two-host script |
+| `output/context_sent.txt` | The exact source context sent to the LLM (source evidence) |
+| `output/podcast.mp3` | Optional two-voice audio of the script |
+| `output/podcast_script_invalid.md` | Only created if a script fails the format check twice; the good script is never overwritten |
+
+### Latest run (Steps 9–10)
+
+- **Source:** TechCrunch, "World Mechanics launches with $30 million to peer inside the AI that powers robots" (8,066 characters after cleaning, 28 paragraphs)
+- **Context sent:** 8,334 characters, the whole article (direct injection, no truncation)
+- **Script:** 374 spoken words, 17 turns, passed the format check on the first try. It includes the grounding moment: HOST_B asks what the article doesn't cover, and HOST_A answers *"The article doesn't say…"*
+- **Audio (Step 10):** `output/podcast.mp3`, 156 seconds, made with OpenAI `tts-1`. HOST_A is the `onyx` voice and HOST_B is the `nova` voice. One TTS call per turn, with turns joined by `pydub` and a 350 ms pause between them. The MP3's tags label it as AI-generated voices. The audio cost about $0.04. Audio is optional: if it fails (no `ffmpeg`, API error), the script is still saved and the run reports why.
 
 ## Error handling
 
